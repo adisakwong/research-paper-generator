@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="th">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Research Paper Generator</title>
+    <meta name="description" content="Generate research papers with AI - create 5-chapter academic reports automatically.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&family=Sarabun:wght@300;400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.7.0/styles/github-dark.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.7.0/highlight.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+</head>
+
+<body>
+
+    <!-- Login Overlay -->
+    <div id="loginOverlay" class="login-overlay">
+        <div class="login-box">
+            <div class="login-header">
+                <i class="fas fa-graduation-cap"></i>
+                <h2>Research Paper Generator</h2>
+                <p>กรุณาเข้าสู่ระบบเพื่อใช้งาน</p>
+            </div>
+            <form id="loginForm" class="login-form">
+                <div class="login-field">
+                    <label for="loginUsername"><i class="fas fa-user"></i> ชื่อผู้ใช้</label>
+                    <input type="text" id="loginUsername" placeholder="Username" autocomplete="username" required>
+                </div>
+                <div class="login-field">
+                    <label for="loginPassword"><i class="fas fa-lock"></i> รหัสผ่าน</label>
+                    <input type="password" id="loginPassword" placeholder="Password" autocomplete="current-password" required>
+                </div>
+                <div id="loginError" class="login-error"></div>
+                <button type="submit" id="loginBtn" class="login-submit">
+                    <i class="fas fa-sign-in-alt"></i> เข้าสู่ระบบ
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <div class="app-container">
+        <header>
+            <div class="logo">
+                <i class="fas fa-graduation-cap"></i>
+                <div class="logo-text">
+                    <h1>Research Paper Generator</h1>
+                    <div id="aiStatus" class="ai-status">
+                        <span class="pulse"></span>
+                        <span id="statusText">Groq: llama-3.3-70b-versatile</span>
+                    </div>
+                </div>
+            </div>
+            <div class="header-center">
+                <input type="text" id="authorInput" placeholder="ชื่อผู้วิจัย..."
+                    value="อดิศักดิ์ วงศ์วิทยาพิทักษ์">
+            </div>
+            <div class="header-actions">
+                <button class="action-btn" id="exportBtn" title="ส่งออกเป็น HTML">
+                    <i class="fas fa-file-code"></i>
+                </button>
+                <button class="action-btn" id="exportPdfBtn" title="ส่งออกเป็น PDF">
+                    <i class="fas fa-file-pdf"></i>
+                </button>
+                <button class="settings-btn" id="themeToggle" title="เปลี่ยนธีม">
+                    <i class="fas fa-sun" id="themeIcon"></i>
+                </button>
+                <button class="settings-btn" id="openSettings">
+                    <i class="fas fa-key"></i>
+                    <span>ตั้งค่า</span>
+                </button>
+                <button class="settings-btn" id="logoutBtn" title="ออกจากระบบ">
+                    <i class="fas fa-sign-out-alt"></i>
+                    <span>ออกจากระบบ</span>
+                </button>
+            </div>
+        </header>
+
+        <div class="main-content">
+            <!-- Step 1: Topic Input -->
+            <div class="step-section" id="step1">
+                <div class="step-header">
+                    <span class="step-number">1</span>
+                    <h2>กำหนดหัวข้องานวิจัย</h2>
+                </div>
+                <div class="step-content">
+                    <textarea id="topicInput"
+                        placeholder="กรุณากรอกหัวข้องานวิจัยของคุณ... (เช่น 'ปัจจัยที่มีผลต่อประสิทธิภาพการทำงานของพนักงานในยุคดิจิทัล')"
+                        rows="3"></textarea>
+                    <div class="prompt-editor">
+                        <button class="prompt-toggle" data-target="structurePrompt">
+                            <i class="fas fa-pencil-alt"></i> แก้ไข Prompt
+                        </button>
+                        <div class="prompt-textarea-wrapper" id="structurePrompt" style="display: none;">
+                            <textarea class="prompt-textarea" data-section="structure" rows="4" placeholder="Custom prompt template. Use {topic} as variable. Leave empty to use default."></textarea>
+                        </div>
+                    </div>
+                    <button class="generate-btn" id="generateStructure">
+                        <i class="fas fa-sitemap"></i>
+                        สร้างโครงร่างรายงาน
+                    </button>
+                </div>
+            </div>
+
+            <!-- Step 2: Cover Page -->
+            <div class="step-section" id="stepCover" style="display: none;">
+                <div class="step-header">
+                    <span class="step-number"><i class="fas fa-book"></i></span>
+                    <h2>ปกหน้า</h2>
+                    <button class="toggle-btn" id="toggleCover">
+                        <i class="fas fa-chevron-down"></i>
+                    </button>
+                </div>
+                <div class="step-content" id="coverContent">
+                    <div class="cover-preview" id="coverPreview">
+                        <div class="cover-title" id="coverTitle">หัวข้องานวิจัย</div>
+                        <div class="cover-author">ผู้วิจัย: <span id="coverAuthor">ไม่ระบุชื่อ</span></div>
+                    </div>
+                    <div class="prompt-editor">
+                        <button class="prompt-toggle" data-target="coverPrompt">
+                            <i class="fas fa-pencil-alt"></i> แก้ไข Prompt
+                        </button>
+                        <div class="prompt-textarea-wrapper" id="coverPrompt" style="display: none;">
+                            <textarea class="prompt-textarea" data-section="cover" rows="4" placeholder="Custom prompt template. Use {topic} and {author} as variables. Leave empty to use default."></textarea>
+                        </div>
+                    </div>
+                    <button class="generate-btn" id="generateCover">
+                        <i class="fas fa-image"></i>
+                        สร้างปกหน้า
+                    </button>
+                </div>
+            </div>
+
+            <!-- Step 3: Table of Contents -->
+            <div class="step-section" id="stepTOC" style="display: none;">
+                <div class="step-header">
+                    <span class="step-number"><i class="fas fa-list"></i></span>
+                    <h2>สารบัญ</h2>
+                    <button class="toggle-btn" id="toggleTOC">
+                        <i class="fas fa-chevron-down"></i>
+                    </button>
+                </div>
+                <div class="step-content" id="tocContent">
+                    <div class="toc-list" id="tocList"></div>
+                    <div class="prompt-editor">
+                        <button class="prompt-toggle" data-target="tocPrompt">
+                            <i class="fas fa-pencil-alt"></i> แก้ไข Prompt
+                        </button>
+                        <div class="prompt-textarea-wrapper" id="tocPrompt" style="display: none;">
+                            <textarea class="prompt-textarea" data-section="toc" rows="4" placeholder="Custom prompt template. Use {topic} and {chaptersJson} as variables. Leave empty to use default."></textarea>
+                        </div>
+                    </div>
+                    <button class="generate-btn" id="generateTOC">
+                        <i class="fas fa-list-ol"></i>
+                        สร้างสารบัญ
+                    </button>
+                </div>
+            </div>
+
+            <!-- Step 4: บทคัดย่อ -->
+            <div class="step-section" id="stepAbstract" style="display: none;">
+                <div class="step-header">
+                    <span class="step-number"><i class="fas fa-file-alt"></i></span>
+                    <h2>บทคัดย่อ</h2>
+                    <button class="toggle-btn" id="toggleAbstract">
+                        <i class="fas fa-chevron-down"></i>
+                    </button>
+                </div>
+                <div class="step-content" id="abstractContentWrapper">
+                    <div class="abstract-content" id="abstractContent"></div>
+                    <div class="prompt-editor">
+                        <button class="prompt-toggle" data-target="abstractPrompt">
+                            <i class="fas fa-pencil-alt"></i> แก้ไข Prompt
+                        </button>
+                        <div class="prompt-textarea-wrapper" id="abstractPrompt" style="display: none;">
+                            <textarea class="prompt-textarea" data-section="abstract" rows="4" placeholder="Custom prompt template. Use {topic}, {author}, and {chaptersList} as variables. Leave empty to use default."></textarea>
+                        </div>
+                    </div>
+                    <button class="generate-btn" id="generateAbstract">
+                        <i class="fas fa-pen-fancy"></i>
+                        สร้างบทคัดย่อ
+                    </button>
+                </div>
+            </div>
+
+            <!-- Step 5: Structure Display -->
+            <div class="step-section" id="step2" style="display: none;">
+                <div class="step-header">
+                    <span class="step-number">2</span>
+                    <h2>โครงสร้างรายงาน 5 บท</h2>
+                    <button class="toggle-btn" id="toggleStructure">
+                        <i class="fas fa-chevron-down"></i>
+                    </button>
+                </div>
+                <div class="step-content" id="structureContent">
+                    <div class="structure-list" id="structureList"></div>
+                    <div class="prompt-editor">
+                        <button class="prompt-toggle" data-target="chapterPrompt0">
+                            <i class="fas fa-pencil-alt"></i> แก้ไข Prompt บทที่ 1 (บทนำ)
+                        </button>
+                        <div class="prompt-textarea-wrapper" id="chapterPrompt0" style="display: none;">
+                            <textarea class="prompt-textarea" data-section="chapter_0" rows="4" placeholder="Custom prompt for Chapter 1. Use {topic} as variable. Leave empty to use default."></textarea>
+                        </div>
+                    </div>
+                    <div class="prompt-editor">
+                        <button class="prompt-toggle" data-target="chapterPrompt1">
+                            <i class="fas fa-pencil-alt"></i> แก้ไข Prompt บทที่ 2 (ทบทวนวรรณกรรม)
+                        </button>
+                        <div class="prompt-textarea-wrapper" id="chapterPrompt1" style="display: none;">
+                            <textarea class="prompt-textarea" data-section="chapter_1" rows="4" placeholder="Custom prompt for Chapter 2. Use {topic} as variable. Leave empty to use default."></textarea>
+                        </div>
+                    </div>
+                    <div class="prompt-editor">
+                        <button class="prompt-toggle" data-target="chapterPrompt2">
+                            <i class="fas fa-pencil-alt"></i> แก้ไข Prompt บทที่ 3 (ระเบียบวิธีวิจัย)
+                        </button>
+                        <div class="prompt-textarea-wrapper" id="chapterPrompt2" style="display: none;">
+                            <textarea class="prompt-textarea" data-section="chapter_2" rows="4" placeholder="Custom prompt for Chapter 3. Use {topic} as variable. Leave empty to use default."></textarea>
+                        </div>
+                    </div>
+                    <div class="prompt-editor">
+                        <button class="prompt-toggle" data-target="chapterPrompt3">
+                            <i class="fas fa-pencil-alt"></i> แก้ไข Prompt บทที่ 4 (ผลการวิจัย)
+                        </button>
+                        <div class="prompt-textarea-wrapper" id="chapterPrompt3" style="display: none;">
+                            <textarea class="prompt-textarea" data-section="chapter_3" rows="4" placeholder="Custom prompt for Chapter 4. Use {topic} as variable. Leave empty to use default."></textarea>
+                        </div>
+                    </div>
+                    <div class="prompt-editor">
+                        <button class="prompt-toggle" data-target="chapterPrompt4">
+                            <i class="fas fa-pencil-alt"></i> แก้ไข Prompt บทที่ 5 (สรุปและอภิปรายผล)
+                        </button>
+                        <div class="prompt-textarea-wrapper" id="chapterPrompt4" style="display: none;">
+                            <textarea class="prompt-textarea" data-section="chapter_4" rows="4" placeholder="Custom prompt for Chapter 5. Use {topic} as variable. Leave empty to use default."></textarea>
+                        </div>
+                    </div>
+                    <div class="structure-actions">
+                        <button class="generate-btn" id="generateAllContent">
+                            <i class="fas fa-bolt"></i>
+                            สร้างเนื้อหาทั้งหมด
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 6: Chapter Content -->
+            <div class="step-section" id="step3" style="display: none;">
+                <div class="step-header">
+                    <span class="step-number">3</span>
+                    <h2>เนื้อหาแต่ละบท</h2>
+                </div>
+                <div class="step-content">
+                    <div class="chapters-container" id="chaptersContainer"></div>
+                </div>
+            </div>
+
+            <!-- Step 7: References -->
+            <div class="step-section" id="stepReferences" style="display: none;">
+                <div class="step-header">
+                    <span class="step-number"><i class="fas fa-bookmark"></i></span>
+                    <h2>บรรณานุกรม</h2>
+                    <button class="toggle-btn" id="toggleReferences">
+                        <i class="fas fa-chevron-down"></i>
+                    </button>
+                </div>
+                <div class="step-content" id="referencesContent">
+                    <div class="references-list" id="referencesList"></div>
+                    <div class="prompt-editor">
+                        <button class="prompt-toggle" data-target="referencesPrompt">
+                            <i class="fas fa-pencil-alt"></i> แก้ไข Prompt
+                        </button>
+                        <div class="prompt-textarea-wrapper" id="referencesPrompt" style="display: none;">
+                            <textarea class="prompt-textarea" data-section="references" rows="4" placeholder="Custom prompt template. Use {topic} and {chaptersList} as variables. Leave empty to use default."></textarea>
+                        </div>
+                    </div>
+                    <button class="generate-btn" id="generateReferences">
+                        <i class="fas fa-list"></i>
+                        สร้างบรรณานุกรม
+                    </button>
+                </div>
+            </div>
+
+            <!-- Loading Indicator -->
+            <div class="loading-indicator" id="loadingIndicator">
+                <div class="spinner"></div>
+                <span id="loadingText">AI is generating...</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div class="modal" id="settingsModal">
+        <div class="modal-content">
+            <h2>Settings</h2>
+
+            <label for="providerSelect"
+                style="display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 5px;">Provider:</label>
+            <select id="providerSelect">
+                <option value="groq">Groq</option>
+                <option value="gemini">Google Gemini</option>
+                <option value="deepseek">DeepSeek</option>
+                <option value="openrouter">OpenRouter</option>
+                <option value="local">Local (Ollama / LM Studio)</option>
+            </select>
+
+            <div id="groqSettings">
+                <p style="color: var(--text-muted); font-size: 14px; margin: 15px 0 10px 0;">Groq Cloud API Key</p>
+                <label for="groqApiKeyInput"
+                    style="display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 5px;">API
+                    Key:</label>
+                <input type="password" id="groqApiKeyInput" placeholder="Enter your Groq API Key">
+
+                <label for="groqModelSelect"
+                    style="display: block; font-size: 12px; color: var(--text-muted); margin: 15px 0 5px 0;">Model:</label>
+                <select id="groqModelSelect">
+                    <option value="llama-3.3-70b-versatile">Llama 3.3 70B (Smart/Stable)</option>
+                    <option value="llama-3.1-8b-instant">Llama 3.1 8B (Fastest)</option>
+                    <option value="mixtral-8x7b-32768">Mixtral 8x7B (Good at Code)</option>
+                    <option value="llama-3.2-90b-text-preview">Llama 3.2 90B (Latest)</option>
+                    <option value="custom">-- Custom Model --</option>
+                </select>
+                <input type="text" id="groqCustomModelInput" placeholder="Enter model name" style="display: none;">
+            </div>
+
+            <div id="geminiSettings" style="display: none;">
+                <p style="color: var(--text-muted); font-size: 14px; margin: 15px 0 10px 0;">Google Gemini API Key</p>
+                <label for="geminiApiKeyInput"
+                    style="display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 5px;">API
+                    Key:</label>
+                <input type="password" id="geminiApiKeyInput" placeholder="Enter your Gemini API Key">
+                <button type="button" id="testGeminiKey"
+                    style="margin-top: 5px; padding: 5px 10px; background: #4285f4; color: white; border: none; border-radius: 4px; cursor: pointer;">Test
+                    API Key</button>
+
+                <label for="geminiModelSelect"
+                    style="display: block; font-size: 12px; color: var(--text-muted); margin: 15px 0 5px 0;">Model:</label>
+                <select id="geminiModelSelect">
+                    <option value="gemini-pro">gemini-pro</option>
+                </select>
+                <p style="color: var(--text-muted); font-size: 11px; margin-top: 5px;">Get API key at
+                    https://aistudio.google.com/apikey</p>
+                <div id="geminiTestResult" style="margin-top: 10px; font-size: 12px;"></div>
+            </div>
+
+            <div id="deepseekSettings" style="display: none;">
+                <p style="color: var(--text-muted); font-size: 14px; margin: 15px 0 10px 0;">DeepSeek API Key</p>
+                <label for="deepseekApiKeyInput"
+                    style="display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 5px;">API
+                    Key:</label>
+                <input type="password" id="deepseekApiKeyInput" placeholder="Enter your DeepSeek API Key">
+
+                <label for="deepseekModelSelect"
+                    style="display: block; font-size: 12px; color: var(--text-muted); margin: 15px 0 5px 0;">Model:</label>
+                <select id="deepseekModelSelect">
+                    <option value="deepseek-chat">DeepSeek-V3 (Chat)</option>
+                    <option value="deepseek-reasoner">DeepSeek-R1 (Reasoner)</option>
+                </select>
+                <p style="color: var(--text-muted); font-size: 11px; margin-top: 5px;">Get API key at
+                    https://platform.deepseek.com/</p>
+            </div>
+
+            <div id="openrouterSettings" style="display: none;">
+                <p style="color: var(--text-muted); font-size: 14px; margin: 15px 0 10px 0;">OpenRouter API Key</p>
+                <label for="openrouterApiKeyInput"
+                    style="display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 5px;">API
+                    Key:</label>
+                <input type="password" id="openrouterApiKeyInput" placeholder="Enter your OpenRouter API Key">
+
+                <label for="openrouterModelSelect"
+                    style="display: block; font-size: 12px; color: var(--text-muted); margin: 15px 0 5px 0;">Model:</label>
+                <select id="openrouterModelSelect">
+                    <option value="google/gemini-2.0-flash-001">Gemini 2.0 Flash (Fast/Cheap)</option>
+                    <option value="anthropic/claude-3.5-sonnet">Claude 3.5 Sonnet (Pro)</option>
+                    <option value="deepseek/deepseek-chat">DeepSeek V3 (Smart)</option>
+                    <option value="meta-llama/llama-3.1-405b-instruct">Llama 3.1 405B (Powerful)</option>
+                    <option value="openai/gpt-4o-mini">GPT-4o Mini</option>
+                </select>
+                <p style="color: var(--text-muted); font-size: 11px; margin-top: 5px;">Get API key at
+                    https://openrouter.ai/keys</p>
+            </div>
+
+            <div id="localSettings" style="display: none;">
+                <p style="color: var(--text-muted); font-size: 14px; margin: 15px 0 10px 0;">Local AI Configuration</p>
+                <label for="localBaseUrlInput"
+                    style="display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 5px;">Base URL:</label>
+                <input type="text" id="localBaseUrlInput" placeholder="http://localhost:11434/v1">
+                
+                <label for="localModelInput"
+                    style="display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 5px;">Model Name:</label>
+                <input type="text" id="localModelInput" placeholder="llama3, mistral, etc.">
+                
+                <p style="color: var(--text-muted); font-size: 11px; margin-top: 5px;">For Ollama: http://localhost:11434/v1<br>For LM Studio: http://localhost:1234/v1</p>
+            </div>
+
+            <div class="modal-actions">
+                <button class="modal-btn cancel-btn" id="closeSettings">Cancel</button>
+                <button class="modal-btn save-btn" id="saveSettings">Save</button>
+            </div>
+        </div>
+
+    </div>
+
+    </div>
+
+    <footer>
+        Research Paper Generator &copy; 2026
+    </footer>
+
+    <script src="script.js"></script>
+</body>
+
+</html>
+
